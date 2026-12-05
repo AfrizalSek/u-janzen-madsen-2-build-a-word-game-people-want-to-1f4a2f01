@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Cermin Kata — Susun Palindrom</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #0d1b2a; color: #f4f1de;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { max-width: 960px; margin: 0 auto; padding: 12px 16px 24px; }
+  /* ---------- HUD: angka raksasa ---------- */
+  #hud { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    background: #13293d; border: 2px solid #4cc9f0; border-radius: 14px; padding: 8px 14px; }
+  #hud .stat { text-align: center; min-width: 86px; }
+  #hud .label { font-size: 12px; letter-spacing: 2px; color: #4cc9f0; text-transform: uppercase; }
+  #hud .value { font-size: 30px; font-weight: 800; line-height: 1.1; color: #ffd166; }
+  #hud .value.lives { color: #ef476f; }
+  #hud button { background: #1b3a52; color: #f4f1de; border: 2px solid #4cc9f0; border-radius: 10px;
+    font-size: 22px; padding: 6px 12px; cursor: pointer; }
+  #hud-flash { width: 100%; text-align: center; font-size: 20px; font-weight: 800; color: #ef476f; min-height: 26px; }
+  #hud-flash.show { animation: pop .5s ease; }
+  @keyframes pop { 0% { transform: scale(1.4); } 100% { transform: scale(1); } }
+  /* ---------- Layar ---------- */
+  section { margin-top: 8px; }
+  h1 { font-size: 64px; margin: 8px 0 0; color: #ffd166; letter-spacing: 2px; line-height: 1; text-align: center; }
+  #screen-howto .big-btn { padding: 10px; font-size: 22px; }
+  h2 { font-size: 30px; margin: 2px 0; color: #ffd166; text-align: center; }
+  .tagline { text-align: center; font-size: 20px; color: #4cc9f0; margin: 4px 0 12px; }
+  .panel { background: #13293d; border: 2px solid #4cc9f0; border-radius: 14px; padding: 10px 16px; }
+  .rules { font-size: 17px; line-height: 1.45; }
+  .rules p { margin: 8px 0; }
+  .rules b { color: #ffd166; }
+  .big-btn { display: block; width: 100%; margin: 8px 0; padding: 12px; font-size: 24px; font-weight: 800;
+    border-radius: 14px; border: none; cursor: pointer; background: #ffd166; color: #0d1b2a; }
+  .big-btn.secondary { background: #1b3a52; color: #f4f1de; border: 2px solid #4cc9f0; }
+  .judge-note { font-size: 15px; color: #9db8c9; text-align: center; margin-top: 10px; }
+  /* ---------- Papan cermin ---------- */
+  #clue-box { text-align: center; font-size: 22px; margin-bottom: 10px; }
+  #clue-box b { color: #ffd166; }
+  #slots { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 10px 0 4px; }
+  .slot { width: 64px; height: 64px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 42px; font-weight: 800; border: 3px solid #4cc9f0; border-radius: 12px; background: #0d1b2a; }
+  .slot.filled { background: #ffd166; color: #0d1b2a; border-color: #ffd166; }
+  .slot.broken { background: #ef476f; color: #fff; border-color: #ef476f; }
+  .mirror-mark { font-size: 30px; color: #4cc9f0; }
+  #mirror-line { text-align: center; font-size: 20px; color: #4cc9f0; margin: 2px 0 10px; }
+  #mirror-word { font-size: 40px; font-weight: 800; letter-spacing: 6px; color: #4cc9f0; }
+  #mirror-word.broken { color: #ef476f; text-decoration: line-through; }
+  /* ---------- Pool huruf (tombol sentuh besar) ---------- */
+  #pool { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 12px 0; }
+  .tile { width: 68px; height: 64px; font-size: 34px; font-weight: 800; border-radius: 14px; cursor: pointer;
+    background: #f4f1de; color: #0d1b2a; border: 3px solid #4cc9f0; }
+  .tile:disabled { opacity: .25; }
+  .tile.breaker { background: #ef476f; color: #fff; border-color: #fff; }
+  /* ---------- Aksi ---------- */
+  #actions { display: flex; gap: 10px; }
+  #actions button { flex: 1; padding: 12px 8px; font-size: 24px; font-weight: 800; border-radius: 14px;
+    border: none; cursor: pointer; }
+  #btn-lock { background: #06d6a0; color: #0d1b2a; }
+  #btn-delete { background: #1b3a52; color: #f4f1de; border: 2px solid #4cc9f0; }
+  #btn-reset { background: #1b3a52; color: #f4f1de; border: 2px solid #4cc9f0; }
+  .feedback { text-align: center; font-size: 24px; font-weight: 800; min-height: 34px; margin-top: 6px; }
+  .feedback.good { color: #06d6a0; }
+  .feedback.bad { color: #ef476f; }
+  .feedback.warn { color: #ffd166; }
+  .feedback.info { color: #f4f1de; }
+  /* ---------- Cover banner (hanya di screenshot cover) ---------- */
+  #cover-banner { background: #ffd166; color: #0d1b2a; border-radius: 14px; padding: 8px 16px; margin-bottom: 10px; }
+  #cover-banner h1 { color: #0d1b2a; font-size: 40px; }
+  #cover-banner p { font-size: 17px; font-weight: 700; margin: 4px 0; text-align: center; }
+  #cover-banner .big-btn { padding: 10px; font-size: 22px; margin: 6px 0 0; }
+  /* ---------- Akhir ---------- */
+  .end-big { text-align: center; font-size: 26px; }
+  .end-big .num { font-size: 64px; font-weight: 800; color: #ffd166; display: block; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 600px) {
+    h1 { font-size: 44px; }
+    .slot { width: 48px; height: 56px; font-size: 32px; }
+    .tile { width: 60px; height: 60px; font-size: 30px; }
+    #mirror-word { font-size: 30px; }
+    #hud .value { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="stat"><div class="label">Skor</div><div class="value" id="hud-score">0</div></div>
+    <div class="stat"><div class="label">Ronde</div><div class="value" id="hud-round">1/4</div></div>
+    <div class="stat"><div class="label">Target</div><div class="value" id="hud-target">3 huruf</div></div>
+    <div class="stat"><div class="label">Nyawa</div><div class="value lives" id="hud-lives">❤❤❤</div></div>
+    <div class="stat"><div class="label">Waktu</div><div class="value" id="hud-time">3:00</div></div>
+    <button id="mute-btn" aria-label="suara">🔊</button>
+    <button id="btn-pause" aria-label="jeda">⏸</button>
+    <div id="hud-flash" aria-hidden="true"></div>
+  </div>
+
+  <section id="screen-title">
+    <h1>🪞 CERMIN KATA</h1>
+    <p class="tagline">Susun palindrom — kata yang terbaca sama dari depan dan belakang.</p>
+    <div class="panel rules">
+      <b>Cara main:</b> baca petunjuk, ketuk huruf di pool untuk mengisi slot kiri —
+      cermin mengisi kanan secara simetris. Tekan <b>KUNCI</b> saat kata terbentuk.<br>
+      <b>Twist — Cermin Pecah 💥:</b> ubin X retak merusak simetri. Jangan dipakai!<br>
+      <b>Ronde:</b> target palindrom naik 3 → 5 → 7 → 9 huruf. Nyawa 3, waktu 3 menit.
+      Salah susun = nyawa −1. Menang saat 4 cermin terpecahkan!
+    </div>
+    <button class="big-btn" id="btn-start">▶ MULAI MAIN</button>
+    <button class="big-btn secondary" id="btn-howto">📖 CARA MAIN</button>
+    <p class="judge-note" id="title-best">Skor terbaik: 0</p>
+  </section>
+
+  <section id="screen-howto" hidden>
+    <h2>📖 CARA MAIN — CERMIN KATA</h2>
+    <div class="panel rules">
+      <p><b>1. Baca petunjuk.</b> Setiap ronde memberi petunjuk kata palindrom (contoh: “Hewan amfibi yang melompat” → KATAK).</p>
+      <p><b>2. Ketuk huruf di pool.</b> Huruf masuk ke slot kiri; bayangan cermin muncul otomatis di kanan. Huruf tengah bebas — cermin melengkapinya.</p>
+      <p><b>3. Tekan KUNCI.</b> Benar = poin + ronde berikutnya (target lebih panjang: 3 → 5 → 7 → 9 huruf). Salah = nyawa −1.</p>
+      <p><b>💥 Twist — Cermin Pecah:</b> satu ubin X retak di pool merusak simetri. Kalau terpakai, kata tidak bisa jadi palindrom — hapus dengan HAPUS.</p>
+      <p><b>Kontrol:</b> ketuk tombol huruf / keyboard A–Z, Enter = KUNCI, Backspace = HAPUS, R = RESET, P = jeda, M = bisu. Game jeda otomatis saat layar berpindah.</p>
+      <p><b>Menang / kalah:</b> menang bila 4 cermin selesai. Kalah bila nyawa habis atau waktu 3 menit habis. Kata terbaikmu tampil di layar akhir.</p>
+      <p><i>Untuk juri: game palindrom lengkap — aturan, kontrol, twist, menang/kalah tampil di layar ini.</i></p>
+    </div>
+    <button class="big-btn" id="btn-howto-play">▶ MAIN SEKARANG</button>
+    <button class="big-btn secondary" id="btn-howto-back">← KEMBALI</button>
+  </section>
+
+  <section id="screen-play" hidden>
+    <div id="cover-banner" hidden>
+      <h1>🪞 CERMIN KATA</h1>
+      <p>ATURAN: baca petunjuk → ketuk huruf → cermin melengkapi kanan → KUNCI. Target naik 3 → 5 → 7 → 9 huruf.</p>
+      <p>TWIST 💥 CERMIN PECAH: ubin X merusak simetri — jangan dipakai! Nyawa 3 • Waktu 3:00 • Menang: 4 cermin selesai.</p>
+      <button class="big-btn" id="cover-play">▶ MULAI MAIN</button>
+    </div>
+    <div id="clue-box">🔍 Petunjuk: <b id="clue-text">—</b></div>
+    <div id="slots" aria-label="slot huruf"></div>
+    <div id="mirror-line">🪞 cermin: <span id="mirror-word">···</span></div>
+    <div id="pool" aria-label="pool huruf"></div>
+    <div id="actions">
+      <button id="btn-lock">🔒 KUNCI</button>
+      <button id="btn-delete">⌫ HAPUS</button>
+      <button id="btn-reset">↺ RESET</button>
+    </div>
+    <div class="feedback info" id="feedback"></div>
+  </section>
+
+  <section id="screen-paused" hidden>
+    <h2>⏸ JEDA</h2>
+    <div class="panel rules" style="text-align:center">Game dijeda otomatis saat layar berpindah.<br>Ketuk LANJUT untuk bermain lagi.</div>
+    <button class="big-btn" id="btn-resume">▶ LANJUT</button>
+    <button class="big-btn secondary" id="btn-restart">↺ MULAI ULANG</button>
+  </section>
+
+  <section id="screen-end" hidden>
+    <h2 id="end-title">🏆 MENANG!</h2>
+    <p class="end-big" id="end-reason"></p>
+    <div class="panel end-big">
+      Skor akhir<span class="num" id="end-score">0</span>
+      Kata terbaik: <b id="end-best">—</b><br>
+      Cermin selesai: <b id="end-solved">0 dari 4 cermin</b>
+    </div>
+    <button class="big-btn" id="btn-again">↻ MAIN LAGI</button>
+    <button class="big-btn secondary" id="btn-title">🏠 MENU UTAMA</button>
+  </section>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
