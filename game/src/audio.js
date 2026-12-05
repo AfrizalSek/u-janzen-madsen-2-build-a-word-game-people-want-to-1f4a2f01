@@ -1,42 +1,25 @@
-// Cermin Kata — audio: bunyi WebAudio tanpa file (ketuk, benar, salah, menang).
-// Dibuat saat interaksi pertama; tombol 🔊/🔇 di HUD mematikan.
-let audioCtx = null;
-
-export function ensureAudio() {
+// Roda Kata Nusantara — audio: bunyi WebAudio tanpa file.
+function tone(muted, freq, dur, type = 'sine', when = 0) {
+  if (muted) return;
   try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') void audioCtx.resume();
-  } catch { /* tanpa suara: game tetap jalan */ }
-}
-
-function beep(freq, ms, type = 'sine', gain = 0.08) {
-  if (!audioCtx) return;
-  try {
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = tone.ctx || (tone.ctx = new Ctx());
+    if (ctx.state === 'suspended') void ctx.resume();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
     osc.type = type;
     osc.frequency.value = freq;
-    g.gain.setValueAtTime(gain, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + ms / 1000);
-    osc.connect(g).connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + ms / 1000);
-  } catch { /* abaikan */ }
+    gain.gain.setValueAtTime(0.12, ctx.currentTime + when);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + when + dur);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(ctx.currentTime + when);
+    osc.stop(ctx.currentTime + when + dur);
+  } catch { /* suara opsional */ }
 }
-
-export function playTap(muted) { if (!muted) { ensureAudio(); beep(520, 60, 'triangle'); } }
-export function playGood(muted) {
-  if (muted) return;
-  ensureAudio();
-  beep(660, 90); setTimeout(() => beep(880, 140), 90);
-}
-export function playBad(muted) {
-  if (muted) return;
-  ensureAudio();
-  beep(180, 200, 'sawtooth', 0.06);
-}
+export function playTap(muted) { tone(muted, 660, 0.07, 'sine'); }
+export function playGood(muted) { tone(muted, 523, 0.12); tone(muted, 784, 0.16, 'sine', 0.09); }
+export function playBad(muted) { tone(muted, 160, 0.18, 'square'); }
 export function playWin(muted) {
-  if (muted) return;
-  ensureAudio();
-  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 160), i * 120));
+  [523, 659, 784, 1047].forEach((f, i) => tone(muted, f, 0.18, 'sine', i * 0.11));
 }

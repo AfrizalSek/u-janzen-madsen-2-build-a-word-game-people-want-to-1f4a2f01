@@ -1,33 +1,54 @@
-# 🪞 Cermin Kata — Susun Palindrom
+# Roda Kata Nusantara
 
-[![make.fun · u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
-[![rank](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/AfrizalSek/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
-[![reward](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/AfrizalSek/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+[![Bounty](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+[![Rank](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/AfrizalSek/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+[![Reward](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/AfrizalSek/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
 
-Game kata palindrom: susun kata yang terbaca sama dari depan dan belakang.
-Baca petunjuk, ketuk huruf di pool untuk mengisi slot kiri — cermin mengisi
-kanan secara simetris — lalu tekan **KUNCI**.
+[Build a Word Game People Want to Play](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01) — $100, 10 tempat, gratis.
 
-## Twist — 💥 Cermin Pecah
+Game kata gaya roda huruf edisi Nusantara: 3 tema (JAWA → KALIMANTAN → BALI)
+× 5 tantangan = 15 level tervalidasi, 70 kata tentang budaya, kuliner, dan
+tempat Indonesia. Tiap tema punya scene 3D full-screen sendiri (Borobudur
+saat fajar, rumah Lamin di sungai senja, candi bentar + Gunung Agung),
+tile putih di atas scene, dan roda huruf melingkar di bawah.
 
-Satu ubin **X** retak di pool merusak simetri. Kalau terpakai, kata tidak bisa
-jadi palindrom sampai dihapus dengan **HAPUS**.
+## Twist — Roda Huruf, Tanpa Petunjuk
 
-## Ronde
+**Tidak ada petunjuk mendatar/menurun.** Tiap tantangan menampilkan SATU
+roda huruf melingkar berisi 5–7 huruf berbeda. Semua kata tersembunyi
+hanya bisa dibentuk dari huruf roda itu (tiap huruf dipakai maksimal
+1× per kata — dijamin oleh validator otomatis di `validate_levels.py`).
+Ketuk huruf berurutan atau geser jari melewati huruf, tekan CEK: kata
+cocok → grid terisi + pita **HEBAT / SUPER / LUAR BIASA**; kata salah →
+goyang, tanpa skor. Kata bonus (dari huruf roda, di luar grid) tetap
+berhadiah +50.
 
-Target palindrom naik tiap ronde: **3 → 5 → 7 → 9 huruf**
-(KATAK, MALAM, ROTATOR, MALAYALAM, dan lainnya).
-Nyawa 3, waktu 3 menit. Salah susun = nyawa −1.
-Menang saat 4 cermin selesai; kalah saat nyawa habis atau waktu habis.
-Skor = panjang kata × 100 + bonus ronde bersih + bonus kecepatan.
-Kata terbaik tampil di layar akhir.
+## Progres & Hard Mode
 
-## Kontrol
+Tema berikut terbuka setelah 5 tantangan tema sebelumnya selesai
+(tersimpan di localStorage), lengkap dengan layar **SELAMAT!** + kartu
+landmark (Borobudur / Lamin / Candi Bentar). Tantangan 5 tiap tema =
+**HARD MODE**: roda 7 huruf, kata 6–9 huruf, timer **05:00** — habis =
+WAKTU HABIS, bisa ulang.
 
-- Ketuk tombol huruf / keyboard A–Z
-- Enter = KUNCI, Backspace = HAPUS, R = RESET, P = jeda, M = bisu
-- Touch-first: tombol besar, playable landscape di HP
-- Auto-pause saat tab blur/hidden; ketuk LANJUT untuk lanjut
+## Cara main
+
+- Ketuk huruf di roda berurutan, atau geser jari melewati huruf (pointer
+  drag); tiap huruf sekali pakai per kata
+- Tekan **✓ CEK KATA** (atau lepas jari setelah menggeser) untuk mengecek
+- **🔀 ACAK** = acak posisi huruf roda; **💡 PETUNJUK** = lampu membuka
+  1 huruf kata tersembunyi (maks 3 per tantangan)
+- Keyboard: A–Z pilih huruf, Enter = cek, Backspace = hapus, H = petunjuk,
+  S = acak, P = jeda, M = bisu
+- Touch-first: tombol besar, playable landscape di HP; auto-pause saat tab
+  blur/hidden, ketuk LANJUT untuk lanjut
+
+## Skor
+
+| Tantangan | Kata | Per kata | Bonus selesai | Kata bonus | Total |
+| --- | --- | --- | --- | --- | --- |
+| Normal (1–4) | 4–5 | 100 | 250 | +50 | 650–750 |
+| Hard (5) | 4–5 | 150 | 500 | +50 | 1100–1250 |
 
 ## Main
 
@@ -36,20 +57,22 @@ node serve.ts
 # buka http://localhost:8080
 ```
 
-Tanpa build, tanpa network — file statis di `game/`.
+Tanpa build, tanpa network — file statis di `game/` (scene lokal di
+`game/scenes/`).
 
 ## Struktur
 
 ```
 game/
-  index.html            # halaman + gaya
+  index.html            # halaman + gaya scene full-screen
+  scenes/               # jawa.jpg, kalimantan.jpg, bali.jpg (lokal)
   src/
-    config.js           # angka penyeimbang + RNG seed
-    words.js            # daftar palindrom + petunjuk
-    mechanics.js        # aturan cermin + kunci jawaban + skor
-    input.js            # keyboard + tombol sentuh
-    render.js           # gambar semua layar ke DOM
-    hud.js              # HUD angka besar + flash
+    config.js           # angka, kunci, warna, pujian
+    words.js            # 15 level tervalidasi + tema & landmark
+    mechanics.js        # aturan roda + progres tema + skor + petunjuk
+    input.js            # ketuk + geser pointer roda + keyboard
+    render.js           # gambar peta, grid putih, roda, kartu, akhir
+    hud.js              # toast + flash
     audio.js            # bunyi WebAudio tanpa file
     shots.js            # pementasan 4 screenshot
     main.js             # boot + loop rAF + auto-pause
@@ -57,11 +80,3 @@ main.ts                 # entrypoint: tulis dossier.json
 vendor/makefun-game.ts  # library dossier make.fun (tidak diubah)
 screenshots/            # 1-cover, 2-howto, 3-play, 4-end (1280x720)
 ```
-
-## Kompetisi
-
-[Build a Word Game People Want to Play](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01) — $100, 10 tempat, gratis. R2 5 Des 18:53 WIB, final 7 Des 03:00 WIB.
-
-## Lisensi
-
-MIT — lihat [LICENSE](LICENSE).

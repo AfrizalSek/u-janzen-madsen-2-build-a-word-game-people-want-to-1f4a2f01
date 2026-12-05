@@ -1,193 +1,315 @@
-// Cermin Kata — mechanics: aturan inti palindrom + cermin + Cermin Pecah.
-// Pemain hanya mengisi separuh kiri (+ huruf tengah). Cermin mengisi kanan
-// secara simetris. Kunci jawaban: kata cermin harus sama dengan kata target
-// dari petunjuk. Satu ubin "Cermin Pecah" (huruf X retak) merusak simetri:
-// kalau dipakai, jawaban pasti gagal sampai dihapus.
-import {
-  CLEAN_ROUND_BONUS,
-  DISTRACTOR_COUNT,
-  LIVES,
-  POINTS_PER_LETTER,
-  ROUND_LENGTHS,
-  SPEED_POINTS_PER_SECOND,
-  TOTAL_TIME_SECONDS,
-  createSeededRandom,
-  pickFrom,
-} from './config.js';
-import { ALPHABET, PALINDROME_WORDS, isPalindrome } from './words.js';
+// Roda Kata Nusantara — mechanics: roda huruf, skor, progres tema, petunjuk.
+// Satu tantangan = satu roda (5-7 huruf berbeda) + grid silang. Pemain ketuk
+// huruf berurutan atau geser pointer membentuk kata, lalu CEK. Kata cocok =
+// grid terisi + skor + pita pujian. Kata bonus (di luar grid, dari huruf roda)
+// = +50. Petunjuk lampu membuka 1 huruf kata tersembunyi (maks 3/level).
+import { BONUS_SCORE, HINTS_START, PRAISE, PROGRESS_KEY, THEME_ORDER } from './config.js';
+import { getLevel, levelsOf } from './words.js';
 
-export const BREAKER_LETTER = 'X'; // ubin Cermin Pecah
-export const EMPTY_SLOT = '';
-
-export function halfLength(wordLength) {
-  return Math.ceil(wordLength / 2);
-}
-
-// Kata penuh dari slot kiri: slot + cerminannya (tanpa mengulang huruf tengah).
-export function mirrorWord(slots) {
-  const left = slots.join('');
-  const mirror = slots.slice(0, -1).reverse().join('');
-  return left + mirror;
-}
-
-export function createGameState(seed) {
-  const random = createSeededRandom(seed);
-  const state = {
-    random,
-    screen: 'title', // title | howto | play | paused | end
-    roundIndex: 0,
-    target: null, // { word, clue }
-    pool: [], // { id, letter, kind: 'letter' | 'breaker', used }
-    slots: [],
-    lives: LIVES,
+export function createGameState() {
+  return {
+    screen: 'map', // map | howto | play | paused | end
+    progress: loadProgress(),
+    level: null,
+    // roda: urutan huruf tampil (bisa diacak ACAK), pilihan = indeks roda
+    wheelOrder: [],
+    picked: [], // indeks ke wheelOrder, berurutan
+    dragging: false,
+    filled: {}, // "r,c" -> huruf (huruf benar yang sudah masuk)
+    locked: {}, // "r,c" -> 'word' | 'hint'
+    doneWords: new Set(), // kata grid yang sudah selesai
+    doneBonus: new Set(), // kata ekstra yang sudah ditemukan
     score: 0,
-    roundMistakes: 0,
-    solvedCount: 0,
-    bestWord: '',
-    bestLength: 0,
-    timeLeft: TOTAL_TIME_SECONDS,
-    feedback: { text: 'Ketuk huruf di pool untuk mengisi cermin.', kind: 'info' },
-    result: null, // 'win' | 'lose' | null
+    coins: 0,
+    hintsLeft: HINTS_START, // pool GLOBAL seluruh game (tidak isi ulang per level)
+    praiseIdx: 0,
+    timeLeft: null,
+    result: null, // 'win' | 'timeout' | null
     resultReason: '',
     muted: false,
     paused: false,
+    shake: 0, // timestamp goyang terakhir
+    ribbon: '', // pita pujian aktif
+    ribbonAt: 0,
+    feedback: { text: 'Ketuk huruf di roda berurutan — kata valid langsung masuk, tanpa tekan apa-apa.', kind: 'info' },
+    lastFound: '', // kata terakhir yang ditemukan (untuk pita)
+    unlockedTheme: null, // tema yang baru terbuka (layar SELAMAT!)
   };
-  startRound(state);
-  return state;
 }
 
-// Pool ronde: huruf separuh kata target + pengecoh + satu ubin Cermin Pecah.
-export function buildPool(random, targetWord) {
-  const half = targetWord.slice(0, halfLength(targetWord.length)).split('');
-  const tiles = half.map((letter, i) => ({ id: `t${i}`, letter, kind: 'letter', used: false }));
-  const usedLetters = new Set(targetWord.split(''));
-  const distractors = [];
-  while (distractors.length < DISTRACTOR_COUNT) {
-    const letter = ALPHABET[Math.floor(random() * ALPHABET.length)];
-    if (!usedLetters.has(letter) && !distractors.includes(letter)) distractors.push(letter);
-  }
-  distractors.forEach((letter, i) => tiles.push({ id: `d${i}`, letter, kind: 'letter', used: false }));
-  tiles.push({ id: 'breaker', letter: BREAKER_LETTER, kind: 'breaker', used: false });
-  // Acak urutan ubin (Fisher-Yates).
-  for (let i = tiles.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
-  }
-  return tiles;
+export function loadProgress() {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    if (!raw) return { done: [] };
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.done)) return { done: [] };
+    return { done: parsed.done.filter((id) => getLevel(id)) };
+  } catch { return { done: [] }; }
 }
 
-export function startRound(state) {
-  const length = ROUND_LENGTHS[state.roundIndex];
-  state.target = pickFrom(state.random, PALINDROME_WORDS[length]);
-  state.pool = buildPool(state.random, state.target.word);
-  state.slots = Array(halfLength(length)).fill(EMPTY_SLOT);
-  state.roundMistakes = 0;
+export function saveProgress(progress) {
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); } catch { /* abaikan */ }
+}
+
+export function isDone(progress, id) { return progress.done.includes(id); }
+export function themeDone(progress, theme) {
+  return levelsOf(theme).every((l) => isDone(progress, l.id));
+}
+export function themeUnlocked(progress, theme) {
+  if (theme === 'JAWA') return true;
+  if (theme === 'KALIMANTAN') return themeDone(progress, 'JAWA');
+  return themeDone(progress, 'KALIMANTAN');
+}
+export function currentLevelId(progress) {
+  for (const theme of THEME_ORDER) {
+    if (!themeUnlocked(progress, theme)) continue;
+    const next = levelsOf(theme).find((l) => !isDone(progress, l.id));
+    if (next) return next.id;
+  }
+  return null;
+}
+export function totalScore(progress) {
+  return progress.done.reduce((sum, id) => {
+    const l = getLevel(id);
+    return sum + (l ? l.words.length * l.word_score + l.bonus_score : 0);
+  }, 0);
+}
+
+export function cellsOf(word) {
+  const out = [];
+  for (let i = 0; i < word.word.length; i++) {
+    out.push({
+      r: word.r + (word.dir === 'down' ? i : 0),
+      c: word.c + (word.dir === 'across' ? i : 0),
+      ch: word.word[i],
+    });
+  }
+  return out;
+}
+
+export function startLevel(state, id) {
+  const level = getLevel(id);
+  if (!level) return false;
+  state.level = level;
+  state.wheelOrder = level.wheel.split('');
+  state.picked = [];
+  state.dragging = false;
+  state.filled = {};
+  state.locked = {};
+  state.doneWords = new Set();
+  state.doneBonus = new Set();
+  state.score = 0;
+  state.coins = 0;
+  // Petunjuk TIDAK diisi ulang: pool global (state.hintsLeft) dipertahankan
+  // antar level — habis ya habis, sampai melengkapi 10 kata ekstra
+  // satu level menambahnya 1.
+  state.praiseIdx = 0;
+  state.timeLeft = level.timer;
+  state.result = null;
+  state.resultReason = '';
+  state.paused = false;
+  state.ribbon = '';
+  state.lastFound = '';
+  state.unlockedTheme = null;
+  state.screen = 'play';
   state.feedback = {
-    text: `Ronde ${state.roundIndex + 1}: susun palindrom ${length} huruf. Petunjuk: ${state.target.clue}`,
+    text: level.hard
+      ? `HARD MODE — roda 7 huruf, timer 05:00. ${level.words.length} kata tersembunyi + 10 kata ekstra (tiap ekstra = +50; lengkap 10/10 = +1 💡).`
+      : `Roda ${level.wheel.length} huruf — bentuk ${level.words.length} kata tersembunyi + 10 kata ekstra (tiap ekstra = +50; lengkap 10/10 = +1 💡).`,
     kind: 'info',
   };
-}
-
-export function placeLetter(state, tileId) {
-  const tile = state.pool.find((t) => t.id === tileId);
-  if (!tile || tile.used) return false;
-  const emptyIndex = state.slots.indexOf(EMPTY_SLOT);
-  if (emptyIndex === -1) {
-    state.feedback = { text: 'Slot penuh — tekan KUNCI untuk memeriksa!', kind: 'warn' };
-    return false;
-  }
-  state.slots[emptyIndex] = tile.kind === 'breaker' ? '✖' : tile.letter;
-  tile.used = true;
-  state.feedback = { text: `Cermin: ${mirrorWord(state.slots.map((s) => (s === '✖' ? '?' : s)))}`, kind: 'info' };
   return true;
 }
 
-export function removeLastLetter(state) {
-  for (let i = state.slots.length - 1; i >= 0; i--) {
-    if (state.slots[i] !== EMPTY_SLOT) {
-      const letter = state.slots[i];
-      state.slots[i] = EMPTY_SLOT;
-      const tile = state.pool.find((t) => t.used && (t.letter === letter || (t.kind === 'breaker' && letter === '✖')));
-      if (tile) tile.used = false;
-      state.feedback = { text: 'Satu huruf dihapus.', kind: 'info' };
-      return true;
+export function pickedWord(state) {
+  return state.picked.map((i) => state.wheelOrder[i]).join('');
+}
+
+// Ketuk / geser satu huruf roda (indeks ke wheelOrder). Sekali pakai per kata.
+export function pickLetter(state, idx) {
+  if (state.screen !== 'play' || !state.level || state.result) return false;
+  if (state.picked.includes(idx)) return false;
+  if (state.picked.length >= state.level.wheel.length) return false;
+  state.picked.push(idx);
+  return true;
+}
+
+export function unpickLast(state) {
+  state.picked.pop();
+}
+export function clearPicked(state) { state.picked = []; }
+
+// Acak posisi huruf roda (visual saja; hurufnya sama).
+export function shuffleWheel(state) {
+  if (!state.level) return;
+  const order = state.wheelOrder.slice();
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  state.wheelOrder = order;
+  state.picked = [];
+}
+
+// Petunjuk lampu: buka 1 huruf dari kata tersembunyi yang belum selesai.
+export function useHint(state) {
+  if (state.screen !== 'play' || !state.level || state.result) return 'none';
+  if (state.hintsLeft <= 0) return 'empty';
+  const todo = state.level.words.filter((w) => !state.doneWords.has(w.word));
+  if (!todo.length) return 'none';
+  const word = todo[0];
+  const open = cellsOf(word).filter((cell) => !state.locked[`${cell.r},${cell.c}`]);
+  if (!open.length) return 'none';
+  const cell = open[Math.floor(Math.random() * open.length)];
+  state.filled[`${cell.r},${cell.c}`] = cell.ch;
+  state.locked[`${cell.r},${cell.c}`] = 'hint';
+  state.hintsLeft -= 1;
+  // Kalau petunjuk melengkapi kata, selesaikan kata itu.
+  const done = cellsOf(word).every((c2) => state.filled[`${c2.r},${c2.c}`] === c2.ch);
+  if (done) {
+    completeWord(state, word);
+    return 'word';
+  }
+  state.feedback = { text: `Petunjuk: huruf "${cell.ch}" terbuka di "${word.word.length} huruf". Sisa lampu (global): ${state.hintsLeft}.`, kind: 'info' };
+  return 'ok';
+}
+
+function completeWord(state, word) {
+  state.doneWords.add(word.word);
+  for (const cell of cellsOf(word)) {
+    state.filled[`${cell.r},${cell.c}`] = cell.ch;
+    state.locked[`${cell.r},${cell.c}`] = 'word';
+  }
+  state.score += state.level.word_score;
+  state.lastFound = word.word;
+  state.ribbon = PRAISE[state.praiseIdx % PRAISE.length];
+  state.praiseIdx += 1;
+  state.ribbonAt = Date.now();
+  state.feedback = {
+    text: `${state.ribbon} "${word.word}" +${state.level.word_score}! ${state.doneWords.size}/${state.level.words.length} kata.`,
+    kind: 'good',
+  };
+  if (state.doneWords.size === state.level.words.length) finishLevel(state);
+}
+
+function finishLevel(state) {
+  state.score += state.level.bonus_score;
+  state.result = 'win';
+  state.resultReason = '';
+  const theme = state.level.theme;
+  const wasDone = themeDone(state.progress, theme);
+  if (!state.progress.done.includes(state.level.id)) {
+    state.progress.done.push(state.level.id);
+    saveProgress(state.progress);
+  }
+  if (!wasDone && themeDone(state.progress, theme)) {
+    const idx = THEME_ORDER.indexOf(theme);
+    state.unlockedTheme = idx + 1 < THEME_ORDER.length ? THEME_ORDER[idx + 1] : null;
+  }
+  state.screen = 'end';
+}
+
+// Kata ekstra ditemukan: +50 skor. +1 petunjuk HANYA saat set 10 kata
+// ekstra satu level lengkap (10/10) — sekali per level.
+function completeBonus(state, word) {
+  state.doneBonus.add(word);
+  state.coins += BONUS_SCORE;
+  state.score += BONUS_SCORE;
+  const completedSet = state.doneBonus.size === state.level.bonus.length;
+  if (completedSet) state.hintsLeft += 1;
+  state.lastFound = word;
+  state.ribbon = 'KATA EKSTRA!';
+  state.ribbonAt = Date.now();
+  state.feedback = completedSet
+    ? { text: `KATA EKSTRA "${word}" +${BONUS_SCORE}! Ekstra 10/10 lengkap — +1 💡!`, kind: 'good' }
+    : { text: `KATA EKSTRA "${word}" +${BONUS_SCORE}! Ekstra ${state.doneBonus.size}/${state.level.bonus.length} di tantangan ini.`, kind: 'good' };
+}
+
+// Panjang kata valid terpanjang level (grid + ekstra) — seleksi sepanjang
+// ini yang tidak cocok pasti salah, jadi boleh langsung goyang + bersih.
+export function maxValidLen(level) {
+  let m = 0;
+  for (const w of level.words) m = Math.max(m, w.word.length);
+  for (const b of level.bonus) m = Math.max(m, b.length);
+  return m;
+}
+
+// Submit OTOMATIS ala Words of Wonders: dipanggil tiap huruf baru terpilih
+// (ketuk maupun geser). Kata valid langsung masuk; seleksi tidak valid
+// dibiarkan (pemain bisa batalkan lewat ketuk huruf terakhir / geser balik);
+// bila seleksi sudah sepanjang kata terpanjang level tapi tidak cocok,
+// goyang + bersih otomatis. Hasil: 'word' | 'bonus' | 'done' | 'wrong' |
+// 'pending' (belum putus) | 'none'.
+// Aman dari bentrok prefix: validator menjamin tidak ada kata valid yang
+// jadi prefix kata valid lain di level yang sama.
+export function tryAutoSubmit(state) {
+  if (state.screen !== 'play' || !state.level || state.result) return 'none';
+  const word = pickedWord(state);
+  if (word.length < 3) return 'pending';
+  const gridWord = state.level.words.find((w) => w.word === word);
+  if (gridWord) {
+    state.picked = [];
+    if (state.doneWords.has(word)) {
+      state.feedback = { text: `"${word}" sudah selesai.`, kind: 'info' };
+      return 'done';
     }
+    completeWord(state, gridWord);
+    return 'word';
   }
-  return false;
+  if (state.level.bonus.includes(word)) {
+    state.picked = [];
+    if (state.doneBonus.has(word)) {
+      state.feedback = { text: `Kata ekstra "${word}" sudah ditemukan.`, kind: 'info' };
+      return 'done';
+    }
+    completeBonus(state, word);
+    return 'bonus';
+  }
+  if (word.length >= maxValidLen(state.level)) {
+    state.picked = [];
+    state.shake = Date.now();
+    state.feedback = { text: `"${word}" bukan kata tersembunyi — coba rangkai lagi dari roda.`, kind: 'bad' };
+    return 'wrong';
+  }
+  return 'pending';
 }
 
-export function resetRoundSlots(state) {
-  state.slots = Array(state.slots.length).fill(EMPTY_SLOT);
-  state.pool.forEach((t) => { t.used = false; });
-  state.feedback = { text: 'Slot dikosongkan. Susun lagi dari awal.', kind: 'info' };
-}
-
-// Kunci jawaban. Balikan: 'locked-incomplete' | 'locked-broken' | 'locked-wrong' | 'locked-right' | 'round-clear' | 'win' | 'lose'
-export function lockWord(state) {
-  if (state.slots.includes(EMPTY_SLOT)) {
-    state.feedback = { text: 'Belum lengkap — isi semua slot kiri dulu!', kind: 'warn' };
-    return 'locked-incomplete';
+// Cek kata yang dirangkai dari roda. Hasil: 'word' | 'bonus' | 'wrong' | 'short' | 'done'.
+// Dipakai lepas-geser (pointerup) dan tombol Enter: seleksi yang masih
+// menggantung dianggap percobaan — salah = goyang + bersih.
+export function submitPicked(state) {
+  if (state.screen !== 'play' || !state.level || state.result) return 'none';
+  const word = pickedWord(state);
+  state.picked = [];
+  if (word.length < 3) {
+    state.feedback = { text: 'Kata terlalu pendek — rangkai minimal 3 huruf.', kind: 'info' };
+    return 'short';
   }
-  if (state.slots.includes('✖')) {
-    state.roundMistakes++;
-    state.lives -= 1;
-    state.feedback = { text: 'CERMIN PECAH! Ubin ✖ merusak simetri. Nyawa −1.', kind: 'bad' };
-    return loseLifeOrEnd(state, 'locked-broken');
+  const gridWord = state.level.words.find((w) => w.word === word);
+  if (gridWord) {
+    if (state.doneWords.has(word)) {
+      state.feedback = { text: `"${word}" sudah selesai.`, kind: 'info' };
+      return 'done';
+    }
+    completeWord(state, gridWord);
+    return 'word';
   }
-  const word = mirrorWord(state.slots);
-  if (!isPalindrome(word) || word !== state.target.word) {
-    state.roundMistakes++;
-    state.lives -= 1;
-    state.feedback = {
-      text: `"${word}" bukan jawabannya. Petunjuk: ${state.target.clue} — Nyawa −1.`,
-      kind: 'bad',
-    };
-    return loseLifeOrEnd(state, 'locked-wrong');
+  if (state.level.bonus.includes(word)) {
+    if (state.doneBonus.has(word)) {
+      state.feedback = { text: `Kata ekstra "${word}" sudah ditemukan.`, kind: 'info' };
+      return 'done';
+    }
+    completeBonus(state, word);
+    return 'bonus';
   }
-  const speedBonus = Math.round(state.timeLeft * SPEED_POINTS_PER_SECOND);
-  const gained = state.target.word.length * POINTS_PER_LETTER
-    + (state.roundMistakes === 0 ? CLEAN_ROUND_BONUS : 0) + speedBonus;
-  state.score += gained;
-  state.solvedCount++;
-  if (state.target.word.length > state.bestLength) {
-    state.bestLength = state.target.word.length;
-    state.bestWord = state.target.word;
-  }
-  if (state.roundIndex >= ROUND_LENGTHS.length - 1) {
-    state.result = 'win';
-    state.resultReason = 'Semua 4 cermin terpecahkan!';
-    state.screen = 'end';
-    state.feedback = { text: `MENANG! +${gained} poin.`, kind: 'good' };
-    return 'win';
-  }
-  state.roundIndex++;
-  startRound(state);
-  state.feedback = { text: `CERMIN SEMPURNA! "${word}" +${gained} poin. Ronde ${state.roundIndex + 1} menanti.`, kind: 'good' };
-  return 'round-clear';
-}
-
-function loseLifeOrEnd(state, kind) {
-  if (state.lives <= 0) {
-    state.result = 'lose';
-    state.resultReason = 'Nyawa habis.';
-    state.screen = 'end';
-    return 'lose';
-  }
-  const failMessage = state.feedback;
-  resetRoundSlots(state);
-  state.feedback = failMessage;
-  return kind;
+  state.shake = Date.now();
+  state.feedback = { text: `"${word}" bukan kata tersembunyi — coba rangkai lagi dari roda.`, kind: 'bad' };
+  return 'wrong';
 }
 
 export function timeOut(state) {
-  state.result = 'lose';
-  state.resultReason = 'Waktu habis.';
+  if (state.result) return;
+  state.result = 'timeout';
+  state.resultReason = 'Waktu habis — coba lagi!';
   state.screen = 'end';
-  state.timeLeft = 0;
-  state.feedback = { text: 'Waktu habis!', kind: 'bad' };
-}
-
-export function restartGame(state) {
-  const fresh = createGameState(Math.floor(state.random() * 4294967296));
-  Object.assign(state, fresh, { screen: 'play' });
 }

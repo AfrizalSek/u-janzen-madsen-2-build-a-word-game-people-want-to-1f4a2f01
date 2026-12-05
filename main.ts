@@ -1,4 +1,4 @@
-// Cermin Kata — entrypoint (Node 22, standard library only).
+// Roda Kata Nusantara — entrypoint (Node 22, standard library only).
 // Menyalin game/ dan screenshots/ dari repo ke /output lalu menulis
 // /output/dossier.json dengan buildDossier dari vendor/makefun-game.ts.
 // Di luar grader, MAKEFUN_OUTPUT_DIR menggantikan /output:
